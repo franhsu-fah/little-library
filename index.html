@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f0e7">
+  <title>The Little Library | NFC Book Collection</title>
+  <style>
+    :root{--paper:#f5f0e7;--ink:#2f2924;--muted:#72675d;--line:#d9cdbf;--accent:#8d493c}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,'Times New Roman',serif}
+    .wrap{max-width:940px;margin:auto;padding:44px 22px 75px}.eyebrow{font:11px system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--accent)}h1{font-size:clamp(42px,8vw,76px);line-height:1.06;margin:14px 0 12px;font-weight:normal}.intro{color:var(--muted);max-width:550px;line-height:1.6;font-size:17px}
+    .topline{border-bottom:1px solid var(--line);padding-bottom:30px;display:flex;justify-content:space-between;gap:20px;align-items:end}.counter{font:12px system-ui,sans-serif;letter-spacing:.1em;color:var(--muted);white-space:nowrap}
+    .notice{display:none;margin:26px 0 0;padding:13px 17px;border:1px solid var(--line);background:#e9dfd2;font:14px system-ui,sans-serif;border-radius:5px}.notice.show{display:block}
+    h2{font-size:25px;font-weight:normal;margin:36px 0 22px}.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:32px;min-height:290px}.card{max-width:310px}.cover{position:relative;aspect-ratio:2/3;overflow:hidden;background:#d2c0ad;box-shadow:7px 9px 0 rgba(58,40,26,.12);border-radius:2px}.cover img{width:100%;height:100%;object-fit:cover;display:block}.cover-fallback{height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:26px 19px;color:#f9f1e9;text-align:center}.cover-fallback .small{font:10px system-ui,sans-serif;letter-spacing:.25em}.cover-fallback .booktitle{font-size:32px;line-height:1.1}.cover-fallback .author{font-size:16px}.booktitle-label{font-size:21px;margin:19px 0 5px}.author-label{color:var(--muted);font-size:15px;margin:0}.empty{border:1px dashed var(--line);padding:45px 24px;text-align:center;color:var(--muted);grid-column:1/-1}.empty strong{display:block;color:var(--ink);font-weight:normal;font-size:24px;margin-bottom:9px}
+    .bottom{border-top:1px solid var(--line);padding-top:22px;margin-top:60px;display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;font:12px system-ui,sans-serif;color:var(--muted)}button{border:1px solid #aa9988;background:transparent;padding:10px 14px;border-radius:4px;color:var(--ink);cursor:pointer;font:12px system-ui,sans-serif}button:hover{background:#ebe2d7}
+    @media(max-width:600px){.topline{display:block}.counter{margin-top:18px}.shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:19px}.cover-fallback{padding:16px 10px}.cover-fallback .booktitle{font-size:23px}.cover-fallback .author{font-size:12px}.booktitle-label{font-size:17px}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="topline"><div><div class="eyebrow">A collection of stories</div><h1>The Little Library</h1><p class="intro">A digital bookshelf built from the books you hold. Tap a tagged book with your phone to add it to the collection.</p></div><div class="counter" id="counter">0 OF 2 BOOKS COLLECTED</div></header>
+  <div class="notice" id="notice" role="status" aria-live="polite"></div>
+  <section aria-label="Collected books"><h2>My bookshelf</h2><div class="shelf" id="shelf"></div></section>
+  <footer class="bottom"><span>Each book can be collected once. Your collection stays on this browser.</span><button id="reset" type="button">Reset collection</button></footer>
+</main>
+<script>
+// Book IDs are the values written into the NFC URLs (?book=...).
+const BOOKS={
+  'crooked-house': {title:'Crooked House',author:'Agatha Christie',image:'crooked-house.jpg',color:'#664331'},
+  'pride-and-prejudice': {title:'Pride and Prejudice',author:'Jane Austen',image:'pride-and-prejudice.jpg',color:'#526359'}
+};
+const KEY='littleLibraryCollectedBooksV1';
+const $=id=>document.getElementById(id);
+function getCollection(){
+  try{const values=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(values)?values.filter(id=>Object.hasOwn(BOOKS,id)):[];}
+  catch(error){console.warn('Unable to load collection:',error);return [];}
+}
+function saveCollection(collection){
+  try{localStorage.setItem(KEY,JSON.stringify(collection));return true;}
+  catch(error){console.warn('Unable to save collection:',error);return false;}
+}
+function make(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text)el.textContent=text;return el;}
+function render(collection){
+  $('counter').textContent=`${collection.length} OF 2 BOOKS COLLECTED`;
+  const shelf=$('shelf');shelf.replaceChildren();
+  if(!collection.length){const empty=make('div','empty');empty.append(make('strong','', 'Your shelf is empty'),make('span','', 'Scan the NFC sticker inside a book to begin.'));shelf.append(empty);return;}
+  for(const id of collection){
+    const book=BOOKS[id];const card=make('article','card');const cover=make('div','cover');
+    const fallback=make('div','cover-fallback');fallback.style.background=book.color;
+    fallback.append(make('span','small','THE LITTLE LIBRARY'),make('div','booktitle',book.title),make('span','author',book.author));
+    cover.append(fallback);
+    const img=new Image();img.alt=`Cover of ${book.title}`;img.src=book.image;
+    img.onload=()=>cover.replaceChildren(img);
+    card.append(cover,make('h3','booktitle-label',book.title),make('p','author-label',book.author));shelf.append(card);
+  }
+}
+function notice(message){$('notice').textContent=message;$('notice').classList.add('show');}
+let collection=getCollection();
+const scanned=new URLSearchParams(window.location.search).get('book');
+if(scanned){
+  if(!Object.hasOwn(BOOKS,scanned)){notice('This NFC link does not match a book in this collection.');}
+  else if(collection.includes(scanned)){notice(`${BOOKS[scanned].title} is already on your shelf!`);}
+  else{
+    collection.push(scanned);
+    if(saveCollection(collection)){notice(`Added ${BOOKS[scanned].title} to your bookshelf!`);}
+    else{notice(`Added ${BOOKS[scanned].title} for this visit, but your browser blocked saving. Try a regular Safari tab.`);}
+  }
+  // Remove the query parameter so refreshing the page will not reprocess a scan.
+  try{history.replaceState(null,'',window.location.pathname+window.location.hash);}catch(error){}
+}
+render(collection);
+$('reset').addEventListener('click',()=>{
+  if(!confirm('Clear your entire bookshelf?'))return;
+  collection=[];
+  if(saveCollection(collection))notice('Your bookshelf has been reset.');
+  else notice('Could not save the reset in this browser.');
+  render(collection);
+});
+</script>
+</body>
+</html>
